@@ -1,5 +1,5 @@
 "use client";
-import { PageSkeleton } from "@/components/Skeleton";
+import Skeleton, { PageSkeleton } from "@/components/Skeleton";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,9 +13,19 @@ import Header from "@/components/Header";
 import ImageCropper from "@/components/ImageCropper";
 import { AVATAR_PRESETS } from "@/lib/avatarPresets";
 import { IconPencil, IconPackage } from "@/components/icons";
+import StarRating from "@/components/StarRating";
+import MyDemandsCard from "@/components/MyDemandsCard";
 import { loginPath, goBack } from "@/lib/nav";
 import { toast } from "@/lib/toast";
 import ItemThumb from "@/components/ItemThumb";
+
+type Review = {
+  id: number;
+  reviewer_nickname: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+};
 
 type Item = {
   id: number;
@@ -39,13 +49,16 @@ type BlockedUser = {
 //   items: 購入した商品・出品中・売れた商品だけ(/mypage/items。ヘッダーの「出品・購入商品」)
 //   trading / selling / purchased / sold: その一覧だけ(HOKUMAのマイページのフリマの各項目から)
 //   取引中 = 売れた(買った)けれど、まだ受け渡しが終わっていない商品(自分が出品したもの・買ったものの両方)
-export type MyPageView = "all" | "items" | "trading" | "selling" | "purchased" | "sold";
+//   reviews: もらった評価だけ / demands: 自分の欲しい！だけ
+export type MyPageView = "all" | "items" | "trading" | "selling" | "purchased" | "sold" | "reviews" | "demands";
 const VIEW_TITLE: Record<Exclude<MyPageView, "all">, string> = {
   items: "出品・購入商品",
   trading: "取引中の商品",
   selling: "出品中の商品",
   purchased: "購入した商品",
   sold: "売れた商品",
+  reviews: "評価",
+  demands: "自分の欲しい！",
 };
 
 export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
@@ -70,6 +83,18 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
   const [unreadChatItems, setUnreadChatItems] = useState<Set<number>>(new Set());
   const { user, loading: authLoading } = useAuth();
+  // 評価は「評価」のページのときだけ読む
+  const [reviews, setReviews] = useState<Review[] | null>(null);
+  useEffect(() => {
+    if (view !== "reviews" || !user) return;
+    supabase
+      .from("review")
+      .select("id,reviewer_nickname,rating,comment,created_at")
+      .eq("seller_id", user.id)
+      .order("created_at", { ascending: false })
+      .then(({ data }) => setReviews((data as Review[] | null) ?? []));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, user?.id]);
   const router = useRouter();
 
   useEffect(() => {
@@ -642,6 +667,34 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
               )}
             </section>
             )}
+          {view === "reviews" && (
+            reviews === null ? (
+              <Skeleton className="h-24 w-full rounded-2xl" />
+            ) : reviews.length === 0 ? (
+              <p className="text-center text-stone-400 bg-white rounded-2xl border border-stone-200 shadow-sm py-16">まだ評価がありません</p>
+            ) : (
+              <section>
+                <div className="flex items-center gap-2 mb-4">
+                  <StarRating value={Math.round(reviews.reduce((t, r) => t + r.rating, 0) / reviews.length)} size={18} />
+                  <span className="font-bold">{(reviews.reduce((t, r) => t + r.rating, 0) / reviews.length).toFixed(1)}</span>
+                  <span className="text-sm text-stone-500">（{reviews.length}件）</span>
+                </div>
+                <ul className="space-y-3">
+                  {reviews.map((r) => (
+                    <li key={r.id} className="bg-white rounded-2xl border border-stone-200 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold">{r.reviewer_nickname}</span>
+                        <span className="text-xs text-stone-400">{new Date(r.created_at).toLocaleDateString("ja-JP")}</span>
+                      </div>
+                      <div className="mt-1"><StarRating value={r.rating} size={14} /></div>
+                      {r.comment && <p className="mt-2 text-sm text-stone-700 whitespace-pre-wrap">{r.comment}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          )}
+          {view === "demands" && <MyDemandsCard full />}
         </>
       </main>
 
