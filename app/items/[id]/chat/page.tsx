@@ -464,11 +464,8 @@ export default function ItemChat() {
             <ul className="list-disc pl-4 space-y-0.5">
               <li>チャットでは、取引に必要なことだけをやり取りしてください</li>
               <li>個人情報（住所・電話番号・SNSアカウントなど）は送らないでください</li>
-              <li>受け渡しは、人目のある場所でしてください</li>
-              <li>当日は、1時間前に確認の連絡を入れておくと安心です</li>
-              <li>「30分待って来なければキャンセル」など、前もって決めておくと安心です</li>
-              <li>連絡なしで来なかった場合は、通報してください</li>
-              <li>困ったときは、公式Instagram（@hokuma.official）のDMかメール（hokuma.official639@gmail.com）へ</li>
+              <li>受け渡しは人目のある場所で。当日は確認の連絡を入れ、「30分待って来なければキャンセル」などを決めておくと安心です</li>
+              <li>連絡なしで来なかった場合は通報してください。困ったときは公式Instagram（@hokuma.official）のDMかメール（hokuma.official639@gmail.com）へ</li>
             </ul>
           </div>
         </div>
