@@ -10,10 +10,7 @@ import { isReservedNickname } from "@/lib/nickname";
 import { validateImageFile } from "@/lib/resizeImage";
 import { makeImagePath } from "@/lib/uploadPath";
 import Header from "@/components/Header";
-import HokkumaMascot from "@/components/HokkumaMascot";
-import StarRating from "@/components/StarRating";
 import ImageCropper from "@/components/ImageCropper";
-import MyDemandsCard from "@/components/MyDemandsCard";
 import { AVATAR_PRESETS } from "@/lib/avatarPresets";
 import { IconPencil, IconPackage } from "@/components/icons";
 import { loginPath, goBack } from "@/lib/nav";
@@ -32,21 +29,13 @@ type Item = {
   received: boolean; // 受け渡しが終わったか(取引中の判定に使う)
 };
 
-type Review = {
-  id: number;
-  reviewer_nickname: string;
-  rating: number;
-  comment: string | null;
-  created_at: string;
-};
-
 type BlockedUser = {
   blocked_id: string;
   nickname: string | null;
 };
 
 // マイページの中身。view で出す範囲を変える(app/mypage/*/page.tsx から使う)
-//   all: プロフィール・ブロック・退会・評価・商品(/mypage)
+//   all: プロフィール・ブロック・退会だけ(/mypage。商品の一覧・評価・欲しい！は出さない)
 //   items: 購入した商品・出品中・売れた商品だけ(/mypage/items。ヘッダーの「出品・購入商品」)
 //   trading / selling / purchased / sold: その一覧だけ(HOKUMAのマイページのフリマの各項目から)
 //   取引中 = 売れた(買った)けれど、まだ受け渡しが終わっていない商品(自分が出品したもの・買ったものの両方)
@@ -60,13 +49,12 @@ const VIEW_TITLE: Record<Exclude<MyPageView, "all">, string> = {
 };
 
 export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
-  const showTrading = view === "all" || view === "items" || view === "trading";
-  const showPurchased = view === "all" || view === "items" || view === "purchased";
-  const showSelling = view === "all" || view === "items" || view === "selling";
-  const showSold = view === "all" || view === "items" || view === "sold";
+  const showTrading = view === "items" || view === "trading";
+  const showPurchased = view === "items" || view === "purchased";
+  const showSelling = view === "items" || view === "selling";
+  const showSold = view === "items" || view === "sold";
   const [items, setItems] = useState<Item[]>([]);
   const [purchases, setPurchases] = useState<Item[]>([]);
-  const [reviews, setReviews] = useState<Review[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [avatarCropFile, setAvatarCropFile] = useState<File | null>(null);
@@ -95,16 +83,11 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
     const fetchData = async () => {
       // 以前は下の読み込みを1つずつ順番に待っていて(データベースはシンガポールにあり1回0.1〜0.6秒)、
       // マイページが出るまで合計1.5〜3秒かかっていた。順番に関係ないので、全部同時に読む
-      const [itemsRes, reviewsRes, purchasedRes, unreadRes, blockedRes, profileRes] = await Promise.all([
+      const [itemsRes, purchasedRes, unreadRes, blockedRes, profileRes] = await Promise.all([
         supabase
           .from("item")
           .select(ITEM_COLUMNS)
           .eq("user_id", uid)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("review")
-          .select("*")
-          .eq("seller_id", uid)
           .order("created_at", { ascending: false }),
         // buyer_id は購入(mark_item_sold)時にセットされ、cancel_purchase等の
         // キャンセルで null に戻る。以前はメッセージ履歴から算出していたため、
@@ -132,7 +115,6 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
       ]);
 
       if (itemsRes.data) setItems(itemsRes.data);
-      if (reviewsRes.data) setReviews(reviewsRes.data);
       if (purchasedRes.data) setPurchases(purchasedRes.data);
       setUnreadChatItems(new Set((unreadRes.data ?? []).map((r) => r.item_id).filter((id): id is number => id !== null)));
 
@@ -170,8 +152,6 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
     const id = window.location.hash.slice(1);
     if (id) document.getElementById(id)?.scrollIntoView();
   }, [loading]);
-  const avgRating = reviews.length > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0;
-  const nothingYet = !loading && items.length === 0 && reviews.length === 0 && purchases.length === 0;
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -334,13 +314,6 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
           <button onClick={() => goBack(router)} className="text-orange-700 font-bold flex items-center gap-1 hover:text-orange-800 transition-colors">
             <span aria-hidden>←</span> 戻る
           </button>
-          {view === "all" && (
-          <div className="flex items-center gap-3 text-xs font-bold text-stone-500">
-            <a href="#purchased" className="hover:text-orange-700 transition-colors">購入した商品へ</a>
-            <a href="#selling" className="hover:text-orange-700 transition-colors">出品中の商品へ</a>
-            <a href="#sold" className="hover:text-orange-700 transition-colors">売れた商品へ</a>
-          </div>
-          )}
         </div>
         {view !== "all" && <h2 className="text-2xl font-bold mb-6">{VIEW_TITLE[view]}</h2>}
         {view === "all" && (
@@ -364,7 +337,7 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
             </label>
           </div>
           <div>
-            <h2 className="text-xl font-bold mb-1">マイページ</h2>
+            <h2 className="text-xl font-bold mb-1">プロフィール</h2>
             <p className="text-sm text-stone-500">{user?.user_metadata?.nickname || user?.email}</p>
             <div className="flex items-center gap-2 mt-2">
               <span className="text-xs text-stone-400">アイコン：</span>
@@ -384,7 +357,7 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
         </div>
 
         {/* 広い画面ではプロフィールと欲しいものを横に並べる */}
-        <div className="mb-8 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 items-start">
+        <div className="mb-8 max-w-xl">
         <section className="bg-white rounded-2xl border border-stone-200 shadow-sm p-5">
           <h3 className="font-bold mb-3">プロフィール</h3>
           {!profileAvailable && (
@@ -457,7 +430,6 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
           </div>
         </section>
 
-        <MyDemandsCard />
         </div>
 
         {blockedUsers.length > 0 && (
@@ -498,16 +470,7 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
         </>
         )}
 
-        {view === "all" && nothingYet ? (
-          <div className="text-center py-20 bg-white rounded-2xl border border-stone-200 shadow-sm">
-            <HokkumaMascot size={88} className="mx-auto mb-3 opacity-90" />
-            <p className="text-stone-400 mb-4">評価がありません。出品してみましょう！</p>
-            <button onClick={() => router.push("/sell")} className="bg-orange-700 text-white px-6 py-3 rounded-full font-bold hover:bg-orange-800 transition-colors shadow-sm">
-              ＋ 出品する
-            </button>
-          </div>
-        ) : (
-          <>
+        <>
             {showTrading && (() => {
               // 取引中: 買ったもの・売れたもののうち、まだ受け渡しが終わっていないもの
               const trading = [
@@ -589,38 +552,6 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
                       </div>
                     </div>
                   ))}
-                </div>
-              )}
-            </section>
-            )}
-
-            {view === "all" && (
-<section className="mb-10">
-              <h3 className="font-bold mb-3">評価（{reviews.length}件）</h3>
-              {reviews.length === 0 ? (
-                <p className="text-stone-400 bg-white rounded-2xl border border-stone-200 shadow-sm px-4 py-6 text-center text-sm">
-                  まだ評価がありません
-                </p>
-              ) : (
-                <div>
-                  <div className="flex items-center gap-2 mb-4">
-                    <StarRating value={Math.round(avgRating)} size={18} />
-                    <p className="text-sm text-stone-600">
-                      {avgRating.toFixed(1)}（{reviews.length}件）
-                    </p>
-                  </div>
-                  <div className="flex flex-col gap-3">
-                    {reviews.map((review) => (
-                      <div key={review.id} className="bg-white border border-stone-200 rounded-2xl p-4 shadow-sm">
-                        <div className="flex justify-between items-center mb-1.5">
-                          <StarRating value={review.rating} size={14} />
-                          <span className="text-xs text-stone-400">{new Date(review.created_at).toLocaleDateString()}</span>
-                        </div>
-                        <p className="text-xs text-stone-500 mb-1">{review.reviewer_nickname}</p>
-                        {review.comment && <p className="text-sm text-stone-700">{review.comment}</p>}
-                      </div>
-                    ))}
-                  </div>
                 </div>
               )}
             </section>
@@ -711,8 +642,7 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
               )}
             </section>
             )}
-          </>
-        )}
+        </>
       </main>
 
       {deleteTarget && (
