@@ -10,12 +10,17 @@ import StarRating from "@/components/StarRating";
 import { TELECOM_SAFE_MODE } from "@/lib/featureFlags";
 import { IconCheck, IconWarning, IconStar } from "@/components/icons";
 import { loginPath } from "@/lib/nav";
+import ItemThumb from "@/components/ItemThumb";
 import { toast } from "@/lib/toast";
 import { formatChatTime } from "@/lib/chatTime";
 
 type Item = {
   id: number;
   title: string;
+  price: number;
+  condition: string | null;
+  image_url: string | null;
+  image_urls: string[] | null;
   nickname: string;
   user_id: string;
   sold: boolean;
@@ -95,7 +100,7 @@ export default function ItemChat() {
     if (!user) { router.push(loginPath()); return; }
 
     const fetchItem = async () => {
-      const { data } = await supabase.from("item").select("id,title,nickname,user_id,sold,received").eq("id", params.id).single();
+      const { data } = await supabase.from("item").select("id,title,price,condition,image_url,image_urls,nickname,user_id,sold,received").eq("id", params.id).single();
       if (!data) return;
       // 購入者は本人・出品者にだけ返る(それ以外は null)
       const { data: buyerId } = await supabase.rpc("get_item_buyer", { p_item_id: data.id });
@@ -462,15 +467,29 @@ export default function ItemChat() {
           <div>
             <p className="font-bold">取引のときの注意</p>
             <ul className="list-disc pl-4">
-              <li>チャットでは、取引に必要なことだけをやり取りしてください</li>
-              <li>個人情報（住所・電話番号・SNSアカウントなど）は送らないでください</li>
               <li>受け渡しは人目のある場所で。当日は確認の連絡を入れ、「30分待って来なければキャンセル」などを決めておくと安心です</li>
               <li>連絡なしで来なかった場合は通報してください。困ったときは公式Instagram（@hokuma.official）のDMかメール（hokuma.official639@gmail.com）へ</li>
             </ul>
           </div>
         </div>
 
-        <h2 className="text-xl font-bold mb-1 text-stone-900">{item.title}</h2>
+        {/* 商品の写真・名前・値段・状態。商品ページに戻らなくても確認できるように */}
+        <Link href={`/items/${item.id}`} className="flex items-center gap-3 mb-1 group">
+          {(item.image_urls?.[0] ?? item.image_url) && (
+            <ItemThumb
+              src={(item.image_urls?.[0] ?? item.image_url)!}
+              alt={item.title}
+              className="w-14 h-14 rounded-lg object-cover bg-stone-100 shrink-0"
+            />
+          )}
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-stone-900 leading-tight group-hover:underline">{item.title}</h2>
+            <p className="text-sm text-stone-600 mt-0.5">
+              <span className="font-bold text-orange-700">{item.price === 0 ? "無料" : `¥${item.price.toLocaleString()}`}</span>
+              {item.condition && <span className="ml-2 text-stone-500">{item.condition}</span>}
+            </p>
+          </div>
+        </Link>
         <p className="text-sm text-stone-500 mb-6">
           {isSeller ? (
             item.sold && item.buyer_id ? (
