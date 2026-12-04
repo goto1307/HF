@@ -459,7 +459,18 @@ export default function ItemChat() {
 
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-6 text-xs text-amber-900 leading-relaxed flex items-start gap-2">
           <IconWarning size={16} className="shrink-0 mt-0.5" />
-          <p>チャットでは取引に必要なことだけをやりとりしてください。住所・電話番号・SNSアカウントなど、取引に不要な個人情報は送らないでください。受け渡し日はなるべく近い日に。当日は1時間前に確認の連絡をしましょう。「30分待って連絡がなければキャンセル」など、事前に決めておくと安心です。受け渡しは人目のある場所で。連絡なしで来なかった相手は通報でき、運営が確認のうえ利用停止とすることがあります。困ったときは公式Instagram（@hokuma.official）のDMへ。</p>
+          <div>
+            <p className="font-bold mb-1">取引のときの注意</p>
+            <ul className="list-disc pl-4 space-y-0.5">
+              <li>チャットでは、取引に必要なことだけをやり取りしてください</li>
+              <li>個人情報（住所・電話番号・SNSアカウントなど）は送らないでください</li>
+              <li>受け渡しは、人目のある場所でしてください</li>
+              <li>当日は、1時間前に確認の連絡を入れておくと安心です</li>
+              <li>「30分待って来なければキャンセル」など、前もって決めておくと安心です</li>
+              <li>連絡なしで来なかった場合は、通報してください</li>
+              <li>困ったときは、公式Instagram（@hokuma.official）のDMかメール（hokuma.official639@gmail.com）へ</li>
+            </ul>
+          </div>
         </div>
 
         <h2 className="text-xl font-bold mb-1 text-stone-900">{item.title}</h2>
