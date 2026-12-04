@@ -453,15 +453,15 @@ export default function ItemChat() {
     <div className="min-h-screen bg-stone-50">
       <Header />
       <main className="max-w-3xl mx-auto px-4 py-8">
-        <button onClick={() => router.replace(`/items/${item.id}`)} className="text-orange-700 font-bold mb-6 flex items-center gap-1 hover:text-orange-800 transition-colors">
+        <button onClick={() => router.replace(`/items/${item.id}`)} className="text-orange-700 font-bold mb-3 flex items-center gap-1 hover:text-orange-800 transition-colors">
           <span aria-hidden>←</span> 商品ページへ戻る
         </button>
 
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-6 text-xs text-amber-900 leading-relaxed flex items-start gap-2">
-          <IconWarning size={16} className="shrink-0 mt-0.5" />
+        <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 mb-3 text-[11px] text-amber-900 leading-snug flex items-start gap-1.5">
+          <IconWarning size={13} className="shrink-0 mt-px" />
           <div>
-            <p className="font-bold mb-1">取引のときの注意</p>
-            <ul className="list-disc pl-4 space-y-0.5">
+            <p className="font-bold">取引のときの注意</p>
+            <ul className="list-disc pl-4">
               <li>チャットでは、取引に必要なことだけをやり取りしてください</li>
               <li>個人情報（住所・電話番号・SNSアカウントなど）は送らないでください</li>
               <li>受け渡しは人目のある場所で。当日は確認の連絡を入れ、「30分待って来なければキャンセル」などを決めておくと安心です</li>
