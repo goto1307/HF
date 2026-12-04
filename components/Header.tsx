@@ -241,6 +241,13 @@ export default function Header({ section = "market" }: { section?: SectionKey } 
   }, [user]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  // 取引相手から未読のメッセージが届いている取引の数(「取引中」タブのバッジに出す)。
+  // 文言は DB の notify_on_new_message() が作るものと一致させること
+  const unreadDealCount = new Set(
+    notifications
+      .filter((n) => !n.read && n.item_id && n.message.includes("取引相手からメッセージが届きました"))
+      .map((n) => n.item_id),
+  ).size;
 
   const handleOpenNotifications = () => {
     setShowNotifications((v) => !v);
@@ -560,20 +567,32 @@ export default function Header({ section = "market" }: { section?: SectionKey } 
               { href: "/", label: "商品を探す" },
               ...(user ? [{ href: "/mypage/items", label: "出品・購入商品" }] : []),
               { href: "/demands", label: "みんなの欲しい！" },
+              // 今まさに取引している商品だけの一覧へ直接飛ぶ
+              ...(user ? [{ href: "/mypage/trading", label: "取引中" }] : []),
             ].map((tab) => {
               const isActive =
                 tab.href === "/" ? pathname === "/"
                 : tab.href === "/demands" ? pathname.startsWith("/demands")
-                : pathname.startsWith("/mypage/");
+                : tab.href === "/mypage/trading" ? pathname === "/mypage/trading"
+                : pathname.startsWith("/mypage/") && pathname !== "/mypage/trading";
               return (
                 <Link
                   key={tab.label}
                   href={tab.href}
-                  className={`shrink-0 px-3 py-2 text-xs sm:text-sm font-bold border-b-2 transition-colors ${
+                  className={`shrink-0 flex items-center gap-1 px-3 py-2 text-xs sm:text-sm font-bold border-b-2 transition-colors ${
                     isActive ? "border-white text-white" : "border-transparent text-white/70 hover:text-white hover:border-white/50"
                   }`}
                 >
                   {tab.label}
+                  {/* 取引相手から新しいメッセージが届いている取引の数 */}
+                  {tab.href === "/mypage/trading" && unreadDealCount > 0 && (
+                    <span
+                      className="min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] leading-[18px] text-center ring-2 ring-white"
+                      aria-label={`新着メッセージのある取引 ${unreadDealCount}件`}
+                    >
+                      {unreadDealCount > 9 ? "9+" : unreadDealCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}
