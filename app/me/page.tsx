@@ -10,6 +10,7 @@ import { isAdminEmail } from "@/lib/adminEmails";
 import Header from "@/components/Header";
 import Skeleton from "@/components/Skeleton";
 import CouponBoxList from "@/components/CouponBoxList";
+import { IconPencil } from "@/components/icons";
 
 // HOKUMA のマイページ(フリマ・クーポンなど、HOKUMA 全体の自分の情報)。
 // フリマの出品・購入は、フリマのマイページ(/mypage)にある。
@@ -67,8 +68,13 @@ export default function MePage() {
           )}
           <div className="min-w-0">
             <p className="truncate text-2xl font-extrabold leading-tight">{nickname}</p>
-            <Link href="/mypage" className="mt-1 inline-block text-xs font-bold text-orange-700 underline-offset-2 hover:underline">
-              プロフィールを編集する
+            {/* わかりやすいよう、枠つきのボタンにする */}
+            <Link
+              href="/mypage"
+              className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-orange-700 px-3.5 py-1.5 text-sm font-bold text-orange-700 hover:bg-orange-50"
+            >
+              <IconPencil size={13} />
+              プロフィールを編集
             </Link>
           </div>
         </div>
@@ -89,9 +95,10 @@ export default function MePage() {
           <h2 id="market-heading" className="text-xl font-extrabold">フリマ</h2>
           <ul className="mt-4 divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
             {[
-              { href: "/mypage#selling", label: "出品中の商品" },
-              { href: "/mypage#purchased", label: "購入した商品" },
-              { href: "/mypage#sold", label: "売れた商品" },
+              // それぞれ、その一覧だけのページへ
+              { href: "/mypage/selling", label: "出品中の商品" },
+              { href: "/mypage/purchased", label: "購入した商品" },
+              { href: "/mypage/sold", label: "売れた商品" },
               { href: "/demands?mine=1", label: "自分の「欲しい！」" },
             ].map((l) => (
               <li key={l.href}>
