@@ -29,6 +29,7 @@ type Item = {
   image_url: string | null;
   image_urls: string[] | null;
   sold: boolean;
+  received: boolean; // 受け渡しが終わったか(取引中の判定に使う)
 };
 
 type Review = {
@@ -47,16 +48,19 @@ type BlockedUser = {
 // マイページの中身。view で出す範囲を変える(app/mypage/*/page.tsx から使う)
 //   all: プロフィール・ブロック・退会・評価・商品(/mypage)
 //   items: 購入した商品・出品中・売れた商品だけ(/mypage/items。ヘッダーの「出品・購入商品」)
-//   selling / purchased / sold: その一覧だけ(HOKUMAのマイページのフリマの各項目から)
-export type MyPageView = "all" | "items" | "selling" | "purchased" | "sold";
+//   trading / selling / purchased / sold: その一覧だけ(HOKUMAのマイページのフリマの各項目から)
+//   取引中 = 売れた(買った)けれど、まだ受け渡しが終わっていない商品(自分が出品したもの・買ったものの両方)
+export type MyPageView = "all" | "items" | "trading" | "selling" | "purchased" | "sold";
 const VIEW_TITLE: Record<Exclude<MyPageView, "all">, string> = {
   items: "出品・購入商品",
+  trading: "取引中の商品",
   selling: "出品中の商品",
   purchased: "購入した商品",
   sold: "売れた商品",
 };
 
 export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
+  const showTrading = view === "all" || view === "items" || view === "trading";
   const showPurchased = view === "all" || view === "items" || view === "purchased";
   const showSelling = view === "all" || view === "items" || view === "selling";
   const showSold = view === "all" || view === "items" || view === "sold";
@@ -504,6 +508,52 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
           </div>
         ) : (
           <>
+            {showTrading && (() => {
+              // 取引中: 買ったもの・売れたもののうち、まだ受け渡しが終わっていないもの
+              const trading = [
+                ...purchases.filter((i) => !i.received).map((i) => ({ item: i, role: "購入" as const })),
+                ...items.filter((i) => i.sold && !i.received).map((i) => ({ item: i, role: "出品" as const })),
+              ];
+              return (
+                <section id="trading" className="mb-10 scroll-mt-24">
+                  <h3 className="font-bold mb-4">取引中の商品（{trading.length}件）</h3>
+                  {trading.length === 0 ? (
+                    <p className="text-center text-stone-400 bg-white rounded-2xl border border-stone-200 shadow-sm py-10">
+                      いま取引中の商品はありません
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                      {trading.map(({ item, role }) => (
+                        <div key={`${role}-${item.id}`} className="border border-stone-200 rounded-2xl overflow-hidden bg-white shadow-sm">
+                          <Link href={`/items/${item.id}`} className="relative block">
+                            {(item.image_urls?.[0] ?? item.image_url) ? (
+                              <ItemThumb src={(item.image_urls?.[0] ?? item.image_url)!} alt={item.title} loading="lazy" decoding="async" className="w-full h-32 object-cover" />
+                            ) : (
+                              <div className="bg-orange-50 h-32 flex items-center justify-center text-orange-200"><IconPackage size={32} /></div>
+                            )}
+                            <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-orange-700">{role}</span>
+                          </Link>
+                          <div className="p-3">
+                            <p className="font-bold mb-1 text-sm truncate text-stone-900">{item.title}</p>
+                            <p className="text-orange-700 font-bold text-sm mb-2">{item.price === 0 ? "無料" : `¥${item.price.toLocaleString()}`}</p>
+                            <button
+                              onClick={() => router.push(`/items/${item.id}/chat`)}
+                              className="relative w-full bg-orange-700 text-white py-1.5 rounded-full text-xs font-bold hover:bg-orange-800 transition-colors"
+                            >
+                              {unreadChatItems.has(item.id) ? "新着メッセージあり" : "チャットを見る"}
+                              {unreadChatItems.has(item.id) && (
+                                <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 ring-2 ring-white" aria-hidden />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
+
             {showPurchased && (
 <section id="purchased" className="mb-10 scroll-mt-24">
               <h3 className="font-bold mb-4">購入した商品（{purchases.length}件）</h3>
