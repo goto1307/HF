@@ -7,7 +7,8 @@ import { useAuth } from "@/lib/AuthProvider";
 import { formatBudget, formatDeadline, isActiveDemand, type MyDemand } from "@/lib/demand";
 
 // マイページに出す、自分の欲しい！のまとめ。一覧・変更は /demands?mine=1 で行う。
-export default function MyDemandsCard() {
+// full: 「自分の欲しい！」のページ(/mypage/demands)で使うとき。受付中を全部出し、それぞれ押すと変更できる
+export default function MyDemandsCard({ full = false }: { full?: boolean }) {
   const { user } = useAuth();
   const [demands, setDemands] = useState<MyDemand[] | null>(null);
 
@@ -39,9 +40,9 @@ export default function MyDemandsCard() {
         <p className="text-xs text-stone-400 mb-3">受付中の欲しい！はありません。</p>
       ) : (
         <ul className="flex flex-col gap-1.5 mb-3">
-          {active.slice(0, 3).map((d) => (
+          {(full ? active : active.slice(0, 3)).map((d) => (
             <li key={d.id} className="flex items-baseline justify-between gap-2 text-sm">
-              <span className="font-bold truncate">{d.title}</span>
+              <Link href={`/demands?mine=1&id=${d.id}`} className="font-bold truncate hover:underline">{d.title}</Link>
               <span className="shrink-0 text-xs text-stone-500">
                 {formatBudget(d.budget)}・{formatDeadline(d.deadline)}
               </span>
@@ -54,9 +55,9 @@ export default function MyDemandsCard() {
         <Link href="/demands/new" className="bg-orange-700 text-white px-4 py-2 rounded-full text-sm font-bold hover:bg-orange-800 transition-colors">
           ＋ 欲しい！
         </Link>
-        <Link href="/demands?mine=1" className="border border-orange-200 text-orange-700 px-4 py-2 rounded-full text-sm font-bold hover:bg-orange-100 transition-colors">
+        {!full && <Link href="/demands?mine=1" className="border border-orange-200 text-orange-700 px-4 py-2 rounded-full text-sm font-bold hover:bg-orange-100 transition-colors">
           自分の欲しい！をすべて見る
-        </Link>
+        </Link>}
       </div>
     </section>
   );

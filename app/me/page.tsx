@@ -19,6 +19,22 @@ export default function MePage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [rows, setRows] = useState<{ claim: CouponClaim; coupon: Coupon }[] | null>(null);
+  // 名前の横に出す、もらった評価(平均と件数)と一言
+  const [rating, setRating] = useState<{ avg: number; count: number } | null>(null);
+  const [bio, setBio] = useState("");
+
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const [{ data: rv }, { data: pf }] = await Promise.all([
+        supabase.from("review").select("rating").eq("seller_id", user.id),
+        supabase.from("profile").select("bio").eq("user_id", user.id).maybeSingle(),
+      ]);
+      const list = (rv as { rating: number }[] | null) ?? [];
+      setRating(list.length ? { avg: list.reduce((t, r) => t + r.rating, 0) / list.length, count: list.length } : { avg: 0, count: 0 });
+      setBio((pf as { bio: string | null } | null)?.bio ?? "");
+    })();
+  }, [user]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -68,6 +84,21 @@ export default function MePage() {
           )}
           <div className="min-w-0">
             <p className="truncate text-2xl font-extrabold leading-tight">{nickname}</p>
+            {/* 評価と一言 */}
+            {rating && (
+              <Link href="/mypage/reviews" className="mt-0.5 flex items-center gap-1 text-sm text-stone-600 hover:underline">
+                <span className="text-amber-500" aria-hidden>★</span>
+                {rating.count > 0 ? (
+                  <>
+                    <span className="font-bold">{rating.avg.toFixed(1)}</span>
+                    <span className="text-stone-400">（{rating.count}件）</span>
+                  </>
+                ) : (
+                  <span className="text-stone-400">まだ評価はありません</span>
+                )}
+              </Link>
+            )}
+            {bio && <p className="mt-1 text-sm text-stone-600 line-clamp-2">{bio}</p>}
             {/* わかりやすいよう、枠つきのボタンにする */}
             <Link
               href="/mypage"
@@ -100,7 +131,8 @@ export default function MePage() {
               { href: "/mypage/selling", label: "出品中の商品" },
               { href: "/mypage/purchased", label: "購入した商品" },
               { href: "/mypage/sold", label: "売れた商品" },
-              { href: "/demands?mine=1", label: "自分の「欲しい！」" },
+              { href: "/mypage/reviews", label: "評価" },
+              { href: "/mypage/demands", label: "自分の「欲しい！」" },
             ].map((l) => (
               <li key={l.href}>
                 <Link href={l.href} className="flex items-center justify-between px-4 py-3.5 font-bold hover:bg-orange-50">
