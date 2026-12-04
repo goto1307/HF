@@ -468,7 +468,7 @@ export default function ItemChat() {
             <p className="font-bold">取引のときの注意</p>
             <ul className="list-disc pl-4">
               <li>受け渡しは人目のある場所で。当日は確認の連絡を入れ、「30分待って来なければキャンセル」などを決めておくと安心です</li>
-              <li>連絡なしで来なかった場合は通報してください。困ったときは公式Instagram（@hokuma.official）のDMかメール（hokuma.official639@gmail.com）へ</li>
+              <li>連絡なしで来なかった場合は運営に報告してください。困ったときは公式Instagram（@hokuma.official）のDMかメール（hokuma.official639@gmail.com）へ</li>
             </ul>
           </div>
         </div>
