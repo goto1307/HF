@@ -241,6 +241,9 @@ export default function Header({ section = "market" }: { section?: SectionKey } 
   }, [user]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  // 取引相手からの未読メッセージがあるか(「取引中」タブに赤い点を出す)。
+  // 文言は DB の notify_on_new_message() が作るものと一致させること
+  const hasUnreadDealChat = notifications.some((n) => !n.read && n.message.includes("取引相手からメッセージが届きました"));
 
   const handleOpenNotifications = () => {
     setShowNotifications((v) => !v);
@@ -558,7 +561,8 @@ export default function Header({ section = "market" }: { section?: SectionKey } 
           <div className="max-w-6xl mx-auto px-3 sm:px-4 flex gap-1 overflow-x-auto">
             {[
               { href: "/", label: "商品を探す" },
-              ...(user ? [{ href: "/mypage#purchased", label: "出品・購入商品" }] : []),
+              // 買った・売れた商品の取引ページへすぐ戻れるよう、マイページいちばん上の「取引中」の欄へ飛ぶ
+              ...(user ? [{ href: "/mypage#dealing", label: "取引中" }] : []),
               { href: "/demands", label: "みんなの欲しい！" },
             ].map((tab) => {
               const isActive =
@@ -574,6 +578,9 @@ export default function Header({ section = "market" }: { section?: SectionKey } 
                   }`}
                 >
                   {tab.label}
+                  {tab.href === "/mypage#dealing" && hasUnreadDealChat && (
+                    <span className="inline-block w-2 h-2 ml-1 mb-0.5 rounded-full bg-yellow-300 align-middle" aria-label="新着メッセージあり" />
+                  )}
                 </Link>
               );
             })}

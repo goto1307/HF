@@ -29,6 +29,8 @@ type Item = {
   image_url: string | null;
   image_urls: string[] | null;
   sold: boolean;
+  // 受け渡しが終わって購入者が「受け取り確認」をしたら true
+  received: boolean | null;
 };
 
 type Review = {
@@ -152,6 +154,11 @@ export default function MyPage() {
     if (id) document.getElementById(id)?.scrollIntoView();
   }, [loading]);
   const avgRating = reviews.length > 0 ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0;
+  // 取引中 = 売れた(買った)けれど、まだ受け取り確認が済んでいない商品。買った分と売れた分をまとめて、新着メッセージのあるものを先に並べる
+  const dealing = [
+    ...purchases.filter((item) => item.sold && !item.received).map((item) => ({ item, role: "buy" as const })),
+    ...items.filter((item) => item.sold && !item.received).map((item) => ({ item, role: "sell" as const })),
+  ].sort((a, b) => Number(unreadChatItems.has(b.item.id)) - Number(unreadChatItems.has(a.item.id)));
   const nothingYet = !loading && items.length === 0 && reviews.length === 0 && purchases.length === 0;
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -321,6 +328,48 @@ export default function MyPage() {
             <a href="#sold" className="hover:text-orange-700 transition-colors">売れた商品へ</a>
           </div>
         </div>
+
+        {/* 取引中の商品(ヘッダーの「取引中」タブからここへ来る)。取引ページへすぐ戻れるよう、マイページのいちばん上に置く */}
+        <section id="dealing" className="mb-8 scroll-mt-24">
+          <h3 className="font-bold mb-3">取引中（{dealing.length}件）</h3>
+          {dealing.length === 0 ? (
+            <p className="text-sm text-stone-400 bg-white rounded-2xl border border-stone-200 shadow-sm px-4 py-5 text-center">
+              いま取引中の商品はありません
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {dealing.map(({ item, role }) => {
+                const unread = unreadChatItems.has(item.id);
+                const img = item.image_urls?.[0] ?? item.image_url;
+                return (
+                  <li key={`${role}-${item.id}`}>
+                    <Link
+                      href={`/items/${item.id}/chat`}
+                      className={`flex items-center gap-3 bg-white rounded-2xl border shadow-sm p-2.5 pr-3 hover:bg-orange-50 transition-colors ${unread ? "border-orange-400" : "border-stone-200"}`}
+                    >
+                      {img ? (
+                        <ItemThumb src={img} alt={item.title} loading="lazy" decoding="async" className="w-14 h-14 rounded-xl object-cover shrink-0" />
+                      ) : (
+                        <div className="w-14 h-14 rounded-xl bg-orange-50 flex items-center justify-center text-orange-200 shrink-0"><IconPackage size={24} /></div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <span className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-full mb-1 ${role === "buy" ? "bg-sky-100 text-sky-700" : "bg-orange-100 text-orange-700"}`}>
+                          {role === "buy" ? "買った商品" : "売れた商品"}
+                        </span>
+                        <p className="font-bold text-sm truncate text-stone-900">{item.title}</p>
+                        <p className="text-xs text-stone-500">{item.price === 0 ? "無料" : `¥${item.price.toLocaleString()}`}</p>
+                      </div>
+                      <span className={`relative shrink-0 text-xs font-bold px-3 py-1.5 rounded-full ${unread ? "bg-orange-700 text-white" : "border border-orange-300 text-orange-700"}`}>
+                        {unread ? "新着あり" : "チャット"}
+                        {unread && <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 ring-2 ring-white" aria-hidden />}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
         <div className="flex items-center gap-4 mb-8">
           <div className="relative shrink-0">
             {user?.user_metadata?.avatar_url ? (
@@ -499,7 +548,14 @@ export default function MyPage() {
                         )}
                       </Link>
                       <div className="p-3">
-                        <p className="text-xs text-orange-700 font-bold mb-1">{item.category}</p>
+                        <p className="text-xs font-bold mb-1 flex items-center gap-1.5">
+                          <span className="text-orange-700">{item.category}</span>
+                          {item.received ? (
+                            <span className="text-[10px] text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded-full">取引完了</span>
+                          ) : (
+                            <span className="text-[10px] text-orange-700 bg-orange-100 px-1.5 py-0.5 rounded-full">取引中</span>
+                          )}
+                        </p>
                         <p className="font-bold mb-1 text-sm truncate text-stone-900">{item.title}</p>
                         <p className="text-orange-700 font-bold text-sm mb-2">{item.price === 0 ? "無料" : `¥${item.price.toLocaleString()}`}</p>
                         <p className="text-xs text-stone-400 truncate mb-2">出品者：{item.nickname}</p>
@@ -612,7 +668,14 @@ export default function MyPage() {
                         </div>
                       </Link>
                       <div className="p-3">
-                        <p className="text-xs text-orange-700 font-bold mb-1">{item.category}</p>
+                        <p className="text-xs font-bold mb-1 flex items-center gap-1.5">
+                          <span className="text-orange-700">{item.category}</span>
+                          {item.received ? (
+                            <span className="text-[10px] text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded-full">取引完了</span>
+                          ) : (
+                            <span className="text-[10px] text-orange-700 bg-orange-100 px-1.5 py-0.5 rounded-full">取引中</span>
+                          )}
+                        </p>
                         <p className="font-bold mb-1 text-sm truncate text-stone-900">{item.title}</p>
                         <p className="text-orange-700 font-bold text-sm mb-2">{item.price === 0 ? "無料" : `¥${item.price.toLocaleString()}`}</p>
                         <button

@@ -89,6 +89,7 @@ export default function MePage() {
           <h2 id="market-heading" className="text-xl font-extrabold">フリマ</h2>
           <ul className="mt-4 divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
             {[
+              { href: "/mypage#dealing", label: "取引中の商品" },
               { href: "/mypage#selling", label: "出品中の商品" },
               { href: "/mypage#purchased", label: "購入した商品" },
               { href: "/mypage#sold", label: "売れた商品" },
