@@ -513,7 +513,7 @@ export default function MyPageContent({ view = "all" }: { view?: MyPageView }) {
               const trading = [
                 ...purchases.filter((i) => !i.received).map((i) => ({ item: i, role: "購入" as const })),
                 ...items.filter((i) => i.sold && !i.received).map((i) => ({ item: i, role: "出品" as const })),
-              ];
+              ].sort((a, b) => Number(unreadChatItems.has(b.item.id)) - Number(unreadChatItems.has(a.item.id))); // 新着メッセージのある取引を先に
               return (
                 <section id="trading" className="mb-10 scroll-mt-24">
                   <h3 className="font-bold mb-4">取引中の商品（{trading.length}件）</h3>
