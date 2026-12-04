@@ -8,7 +8,7 @@ import Header from "@/components/Header";
 import Skeleton, { LoadingLabel, PageSkeleton } from "@/components/Skeleton";
 import StarRating from "@/components/StarRating";
 import { TELECOM_SAFE_MODE } from "@/lib/featureFlags";
-import { IconMapPin, IconCheck, IconWarning, IconStar } from "@/components/icons";
+import { IconCheck, IconWarning, IconStar } from "@/components/icons";
 import { loginPath } from "@/lib/nav";
 import { toast } from "@/lib/toast";
 import { formatChatTime } from "@/lib/chatTime";
@@ -41,17 +41,6 @@ type Conversation = {
   last_created_at: string;
 };
 
-function toLocalInputValue(iso: string) {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-// 北大構内で人通りが多い場所。ボタンで選べるほか、自由入力もできる。
-const COMMON_LOCATIONS = ["中央図書館前", "高等教育推進機構前", "クラーク会館前", "工学部噴水前"];
-// 明るい時間帯の取引を促すため、待ち合わせはこの時刻まで。
-const LATEST_MEETUP_HOUR = 18;
-
 export default function ItemChat() {
   const params = useParams();
   const router = useRouter();
@@ -65,14 +54,6 @@ export default function ItemChat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [avatarMap, setAvatarMap] = useState<Record<string, string | null>>({});
   const [input, setInput] = useState("");
-  const [meetupLocation, setMeetupLocation] = useState("");
-  const [meetupAt, setMeetupAt] = useState("");
-  const [meetupUpdatedAt, setMeetupUpdatedAt] = useState<string | null>(null);
-  const [meetupAgreed, setMeetupAgreed] = useState(false);
-  const [meetupProposedBy, setMeetupProposedBy] = useState<string | null>(null);
-  const [savingMeetup, setSavingMeetup] = useState(false);
-  const [agreeingMeetup, setAgreeingMeetup] = useState(false);
-  const [showMeetupForm, setShowMeetupForm] = useState(false);
   const [receiving, setReceiving] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [checkedItems, setCheckedItems] = useState({ received: false, paid: false, condition: false });
@@ -329,109 +310,6 @@ export default function ItemChat() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  useEffect(() => {
-    setShowMeetupForm(false);
-    if (!item || !buyerId) {
-      setMeetupLocation("");
-      setMeetupAt("");
-      setMeetupUpdatedAt(null);
-      setMeetupAgreed(false);
-      setMeetupProposedBy(null);
-      return;
-    }
-
-    const fetchMeetup = async () => {
-      const { data } = await supabase
-        .from("meetup")
-        .select("*")
-        .eq("item_id", item.id)
-        .eq("buyer_id", buyerId)
-        .maybeSingle();
-      if (data) {
-        setMeetupLocation(data.location || "");
-        setMeetupAt(data.meet_at ? toLocalInputValue(data.meet_at) : "");
-        setMeetupUpdatedAt(data.updated_at);
-        setMeetupAgreed(!!data.agreed);
-        setMeetupProposedBy(data.proposed_by || null);
-      } else {
-        setMeetupLocation("");
-        setMeetupAt("");
-        setMeetupUpdatedAt(null);
-        setMeetupAgreed(false);
-        setMeetupProposedBy(null);
-      }
-    };
-    fetchMeetup();
-
-    const channel = supabase
-      .channel(`item-meetup-${item.id}-${buyerId}`)
-      .on("postgres_changes", {
-        event: "*",
-        schema: "public",
-        table: "meetup",
-        filter: `item_id=eq.${item.id}`,
-      }, (payload) => {
-        const row = payload.new as { buyer_id: string; location: string | null; meet_at: string | null; updated_at: string; agreed: boolean; proposed_by: string | null } | null;
-        if (!row || row.buyer_id !== buyerId) return;
-        setMeetupLocation(row.location || "");
-        setMeetupAt(row.meet_at ? toLocalInputValue(row.meet_at) : "");
-        setMeetupUpdatedAt(row.updated_at);
-        setMeetupAgreed(!!row.agreed);
-        setMeetupProposedBy(row.proposed_by || null);
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [item, buyerId]);
-
-  const handleSaveMeetup = async () => {
-    if (!item || !buyerId || !user) return;
-    if (meetupAt) {
-      const d = new Date(meetupAt);
-      if (d.getTime() < Date.now()) { toast("過去の日時は設定できません"); return; }
-      if (d.getHours() * 60 + d.getMinutes() > LATEST_MEETUP_HOUR * 60) {
-        toast(`取引は${LATEST_MEETUP_HOUR}時までの時間で設定してください`);
-        return;
-      }
-    }
-    setSavingMeetup(true);
-    const nowIso = new Date().toISOString();
-    const { error } = await supabase.from("meetup").upsert(
-      {
-        item_id: item.id,
-        buyer_id: buyerId,
-        location: meetupLocation.trim() || null,
-        meet_at: meetupAt ? new Date(meetupAt).toISOString() : null,
-        updated_at: nowIso,
-        proposed_by: user.id,
-        agreed: false,
-      },
-      { onConflict: "item_id,buyer_id" }
-    );
-    setSavingMeetup(false);
-    if (error) {
-      console.error("meetup upsert failed:", error);
-      toast(`待ち合わせ情報の保存に失敗しました: ${error.message}`);
-      return;
-    }
-    setMeetupUpdatedAt(nowIso);
-    setMeetupProposedBy(user.id);
-    setMeetupAgreed(false);
-    setShowMeetupForm(false);
-  };
-
-  const handleAgreeMeetup = async () => {
-    if (!item || !buyerId) return;
-    setAgreeingMeetup(true);
-    const { error } = await supabase
-      .from("meetup")
-      .update({ agreed: true })
-      .eq("item_id", item.id)
-      .eq("buyer_id", buyerId);
-    setAgreeingMeetup(false);
-    if (error) { toast("同意の送信に失敗しました"); return; }
-    setMeetupAgreed(true);
-  };
 
   const sendMessage = async () => {
     if (!input.trim() || !user || !item || !buyerId) return;
@@ -481,112 +359,10 @@ export default function ItemChat() {
     );
   }
 
-  const hasMeetup = !!meetupLocation || !!meetupAt;
-  const isMeetupProposer = !!user && !!meetupProposedBy && meetupProposedBy === user.id;
-
-  const meetupPanel = buyerId && !item.received && (
-    <div className="mb-4">
-      {!showMeetupForm ? (
-        hasMeetup ? (
-          <div className="border border-orange-200 rounded-2xl p-4 bg-orange-50">
-            <div className="flex items-center justify-between mb-2">
-              <p className="font-bold text-sm flex items-center gap-1"><IconMapPin size={15} /> 待ち合わせ</p>
-              <button onClick={() => setShowMeetupForm(true)} className="text-xs text-orange-700 font-bold hover:underline">
-                編集する
-              </button>
-            </div>
-            <p className="text-sm text-stone-700 mb-1">場所：{meetupLocation || "未定"}</p>
-            <p className="text-sm text-stone-700 mb-3">日時：{meetupAt ? new Date(meetupAt).toLocaleString() : "未定"}</p>
-            {isMeetupProposer ? (
-              <p className="text-xs text-stone-500">{meetupAgreed ? "相手が同意済みです" : "相手の確認をお待ちください"}</p>
-            ) : meetupAgreed ? (
-              <p className="text-sm font-bold text-orange-700 flex items-center gap-1"><IconCheck size={15} /> 同意済みです</p>
-            ) : (
-              <button
-                onClick={handleAgreeMeetup}
-                disabled={agreeingMeetup}
-                className="w-full bg-orange-700 text-white py-2.5 rounded-full text-sm font-bold disabled:opacity-50 hover:bg-orange-800 transition-colors"
-              >
-                {agreeingMeetup ? "送信中..." : "この内容に同意する"}
-              </button>
-            )}
-          </div>
-        ) : (
-          <button
-            onClick={() => setShowMeetupForm(true)}
-            className="w-full flex items-center justify-between border border-orange-200 rounded-2xl px-4 py-3 bg-orange-50 hover:bg-orange-100 transition-colors text-left"
-          >
-            <span className="text-sm font-bold text-orange-800 flex items-center gap-1"><IconMapPin size={15} /> 待ち合わせを決める</span>
-            <span className="text-xs text-orange-700 font-bold shrink-0 ml-2">決める</span>
-          </button>
-        )
-      ) : (
-        <div className="border border-orange-200 rounded-2xl p-4 bg-orange-50">
-          <div className="flex items-center justify-between mb-3">
-            <p className="font-bold text-sm flex items-center gap-1"><IconMapPin size={15} /> 待ち合わせを提案する</p>
-            <button onClick={() => setShowMeetupForm(false)} className="text-xs text-stone-500 hover:text-stone-700 transition-colors">
-              閉じる
-            </button>
-          </div>
-          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3 flex items-center gap-1.5">
-            <IconWarning size={14} className="shrink-0" />
-            取引は、北大生の多いキャンパス内で、明るい時間帯（{LATEST_MEETUP_HOUR}時まで）に行うのがおすすめです。
-          </p>
-
-          <p className="text-xs text-stone-500 mb-1.5">{TELECOM_SAFE_MODE ? "場所（下から選択してください）" : "場所（ボタンを押すか、直接入力）"}</p>
-          <div className="flex gap-1.5 flex-wrap mb-2">
-            {COMMON_LOCATIONS.map((loc) => (
-              <button
-                key={loc}
-                onClick={() => setMeetupLocation(loc)}
-                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
-                  meetupLocation === loc ? "bg-orange-700 text-white border-orange-700" : "bg-white text-orange-700 border-orange-200 hover:border-orange-400"
-                }`}
-              >
-                {loc}
-              </button>
-            ))}
-          </div>
-          {!TELECOM_SAFE_MODE && (
-            <input
-              type="text"
-              maxLength={50}
-              value={meetupLocation}
-              onChange={(e) => setMeetupLocation(e.target.value)}
-              placeholder="場所を入力（例：クラーク会館前）"
-              className="w-full border border-stone-200 rounded-xl px-4 py-2 text-sm outline-none bg-white focus:border-orange-600 transition-colors mb-3"
-            />
-          )}
-
-          <p className="text-xs text-stone-500 mb-1.5">日時（{LATEST_MEETUP_HOUR}時まで）</p>
-          <div className="mb-3">
-            <input
-              type="datetime-local"
-              value={meetupAt}
-              onChange={(e) => setMeetupAt(e.target.value)}
-              className="border border-stone-200 rounded-xl px-4 py-2 text-sm outline-none bg-white focus:border-orange-600 transition-colors"
-            />
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs text-stone-400">
-              {meetupUpdatedAt ? `最終更新：${new Date(meetupUpdatedAt).toLocaleString()}` : "まだ決まっていません"}
-            </p>
-            <button
-              onClick={handleSaveMeetup}
-              disabled={savingMeetup}
-              className="bg-orange-700 text-white px-5 py-2 rounded-full text-sm font-bold disabled:opacity-50 hover:bg-orange-800 transition-colors shrink-0"
-            >
-              {savingMeetup ? "保存中..." : "保存する"}
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
 
   const chatPanel = TELECOM_SAFE_MODE ? (
     <div className="border border-stone-200 rounded-2xl overflow-hidden bg-white shadow-sm p-4 text-center text-sm text-stone-500">
-      現在、個別の自由記述チャットは停止しています。上の「待ち合わせ」欄から、場所・日時を提案してください。
+      現在、個別の自由記述チャットは停止しています。
     </div>
   ) : (
     <div className="border border-stone-200 rounded-2xl overflow-hidden bg-white shadow-sm flex flex-col h-[28rem]">
@@ -710,7 +486,6 @@ export default function ItemChat() {
         {isSeller ? (
           item.sold && item.buyer_id ? (
             <>
-              {meetupPanel}
               {chatPanel}
               {!item.received && (
                 <button
@@ -750,14 +525,12 @@ export default function ItemChat() {
                 )}
               </div>
               <div className="sm:col-span-2">
-                {meetupPanel}
                 {chatPanel}
               </div>
             </div>
           )
         ) : (
           <>
-            {meetupPanel}
             {chatPanel}
             {item.sold && item.buyer_id === user?.id && (
               <div className="mt-4 flex flex-col gap-3">
